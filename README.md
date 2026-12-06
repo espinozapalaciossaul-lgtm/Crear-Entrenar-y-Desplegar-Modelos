@@ -5,7 +5,6 @@ Los datos, documentos y métricas son sintéticos; no es un sistema oficial muni
 
 ## Qué abrir
 
-- `informe-proyecto-final.md`: informe para revisar y completar instructor, ID y sede.
 - `Proyecto_Final_Yau_Colab.ipynb`: cuaderno autocontenido; subir a Google Colab con tu cuenta.
 - `artifacts/resultados.json`: métricas realmente obtenidas localmente.
 - `artifacts/pruebas.txt`: resultado histórico de pytest.
@@ -17,7 +16,7 @@ Los datos, documentos y métricas son sintéticos; no es un sistema oficial muni
 El proyecto puede abrirse en Visual Studio Code. Entorno requerido: Python 3.14 y TensorFlow 2.22 o posterior (CPU).
 No se necesita GPU. Node.js 20 o posterior se utiliza solo para exportar a web.
 
-Verificado con Python 3.14 y TensorFlow 2.22: entrenamiento y 11 pruebas aprobadas.
+El entrenamiento se ha verificado con Python 3.14 y TensorFlow 2.22.
 Python 3.15 no tiene TensorFlow disponible; no usarlo.
 
 Desde la terminal de PowerShell de VS Code, dentro de la carpeta del proyecto:
@@ -85,7 +84,46 @@ La máquina de estados es:
 También se admite `en_revision → resuelto`. No se permite reapertura en este prototipo.
 Cada transición genera un evento y un aviso en la misma transacción SQLite.
 El operador confirma el cambio con un motivo; el modelo solo sugiere revisión.
-La consulta de alertas es polling, no push; correo/SMS no están conectados.
+La consulta de alertas es polling, no push. El correo es opcional y requiere la configuración SMTP siguiente; SMS no está integrado.
+
+### Alertas por correo para la presentación
+
+Usa solo una dirección propia autorizada para las pruebas. Configura un proveedor SMTP
+con STARTTLS antes de iniciar la aplicación; por ejemplo, usa los valores indicados por
+tu proveedor y una contraseña de aplicación si la requiere. No escribas la contraseña
+en archivos ni la compartas:
+
+```powershell
+$env:YAU_SMTP_HOST = Read-Host "Servidor SMTP"
+$env:YAU_SMTP_PORT = "587"
+$env:YAU_SMTP_USER = Read-Host "Usuario SMTP"
+$env:YAU_SMTP_FROM = Read-Host "Direccion remitente autorizada"
+$clave = Read-Host "Contrasena SMTP o de aplicacion" -AsSecureString
+$env:YAU_SMTP_PASSWORD = (New-Object System.Management.Automation.PSCredential("smtp", $clave)).GetNetworkCredential().Password
+Remove-Variable clave
+python -m uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+Define también `YAU_OPERATOR_TOKEN` como se indica arriba, en la misma terminal.
+En «Gestión de expedientes», introduce el correo de prueba al registrar y conserva
+el identificador y token de seguimiento. El sistema intenta enviar un aviso al
+registrar y en cada cambio de estado. Si falla, la bandeja muestra el error y el
+operador puede reintentarlo desde el seguimiento usando su credencial.
+«Aceptado por SMTP» significa que el servidor aceptó el mensaje, no que llegó a la
+bandeja del destinatario. No hay reintentos automáticos ni confirmación de entrega.
+Si el proceso se interrumpe durante un envío, un aviso puede quedar en «enviando»:
+revisa el servidor SMTP antes de decidir cómo recuperarlo para evitar duplicados.
+Las direcciones se guardan en la base SQLite local; la credencial permanece en el
+entorno de la terminal durante la ejecución. Esta configuración es solo para una
+demostración local, no para datos municipales reales.
+
+### Revisión de imágenes
+
+En «Revisión visual · TM», pulsa «Usar ejemplo sintético local» y selecciona una
+imagen PNG/JPEG de prueba o pulsa «Probar imagen sintética». El modelo muestra las
+probabilidades y recomienda revisar las capturas clasificadas como borrosas. La
+clasificación no verifica contenido, autenticidad ni documentos faltantes, y requiere
+revisión humana. Los resultados del modelo se validaron solo con imágenes sintéticas.
 
 ## Correspondencia curricular
 
@@ -128,7 +166,7 @@ esta utilidad adicional necesita Pandoc instalado en el sistema, además de las 
 - La vista web incluye gestión mediante la API cuando se abre desde FastAPI; los modelos de las otras pestañas se ejecutan localmente en el navegador.
 - La API sí guarda estados, historial, alertas y feedback en SQLite.
 - No hay carga documental productiva, OCR, firma digital, OIDC, MFA ni rate limiting.
-- No se envían mensajes externos; no confundir alerta interna con entrega SMS.
+- El correo requiere configuración SMTP y no confirma entrega; SMS no está integrado.
 - TinyML no fue compilado ni probado en una placa física; la arena es orientativa.
 - El módulo curricular usa TF-IDF/coseno y requiere revisión humana, sin decisión de contratación.
 

@@ -9,6 +9,8 @@ from api import app, ROOT
 def client(tmp_path,monkeypatch):
     monkeypatch.setenv("YAU_DB",str(tmp_path/"test.sqlite"))
     monkeypatch.setenv("YAU_OPERATOR_TOKEN","token-exclusivo-pruebas")
+    for name in ("YAU_SMTP_HOST","YAU_SMTP_PORT","YAU_SMTP_FROM","YAU_SMTP_USER","YAU_SMTP_PASSWORD"):
+        monkeypatch.delenv(name,raising=False)
     return TestClient(app)
 
 AUTH={"x-operator-token":"token-exclusivo-pruebas"}
@@ -22,7 +24,7 @@ def create(client):
     return d,{"x-tracking-token":d["token_seguimiento"]}
 
 def test_health(client):
-    assert client.get("/health").json()["correo_sms"]=="no_integrados"
+    assert client.get("/health").json()["correo"]=="no_configurado"
 
 def test_web_is_served_with_api(client):
     response=client.get("/")
@@ -36,6 +38,49 @@ def test_auth(client):
 def test_validation(client):
     assert client.post("/expedientes",json={**EXAMPLE,"folios":-1},headers=AUTH).status_code==422
     assert client.post("/expedientes",json={**EXAMPLE,"dni":"123"},headers=AUTH).status_code==422
+    assert client.post("/expedientes",json={**EXAMPLE,"correo":"invalido"},headers=AUTH).status_code==422
+    assert client.post("/expedientes",json={**EXAMPLE,"correo":"test@example.com\n"},headers=AUTH).status_code==422
+
+def test_email_failure_retry_and_status_change(client,monkeypatch):
+    import api
+    monkeypatch.setattr(api,"predict",lambda e: 10.0)
+    body={**EXAMPLE,"correo":"persona@example.com"}
+    result=client.post("/expedientes",json=body,headers=AUTH).json()
+    assert result["correo_estado"]=="fallido"
+    identifier=result["id"]
+    tracking={"x-tracking-token":result["token_seguimiento"]}
+    alerts=client.get(f"/expedientes/{identifier}/alertas",headers=tracking).json()["alertas"]
+    assert alerts[0]["correo_estado"]=="fallido"
+    with api.db() as con:
+        features=con.execute("SELECT features FROM expediente WHERE id=?",(identifier,)).fetchone()["features"]
+        assert "correo" not in json.loads(features)
+    url=f"/expedientes/{identifier}/alertas/{alerts[0]['id']}/reenviar"
+    assert client.post(url).status_code==401
+
+    sent=[]
+    class FakeSMTP:
+        def __init__(self,host,port,timeout):
+            assert (host,port,timeout)==("smtp.example.com",587,10)
+        def __enter__(self): return self
+        def __exit__(self,*args): return False
+        def starttls(self,context): assert context is not None
+        def login(self,username,password): assert (username,password)==("usuario","clave")
+        def send_message(self,message): sent.append(message)
+
+    for name,value in {"YAU_SMTP_HOST":"smtp.example.com","YAU_SMTP_FROM":"origen@example.com",
+                       "YAU_SMTP_USER":"usuario","YAU_SMTP_PASSWORD":"clave"}.items():
+        monkeypatch.setenv(name,value)
+    monkeypatch.setattr(api.smtplib,"SMTP",FakeSMTP)
+    assert client.post(url,headers=AUTH).json()["correo_estado"]=="aceptado_smtp"
+    assert sent[0]["To"]=="persona@example.com"
+    assert identifier in sent[0].get_content()
+    assert result["token_seguimiento"] not in sent[0].get_content()
+    assert client.post(url,headers=AUTH).status_code==409
+    changed=client.patch(f"/expedientes/{identifier}/estado",
+                         json={"estado":"en_revision","motivo":"Revisión de prueba"},headers=AUTH)
+    assert changed.json()["correo_estado"]=="aceptado_smtp"
+    assert len(sent)==2
+    assert "en_revision" in sent[1].get_content()
 
 def test_tracking_protection(client):
     d,h=create(client)

@@ -27,7 +27,7 @@ Desarrollar una aplicación práctica y verificable que utilice Python, TensorFl
 - **Gestión documental:** registrar un expediente de prueba con tipo de trámite y metadatos validados, controlar sus estados y conservar un historial.
 - **Machine learning:** comparar una línea base constante, una regresión lineal simple y una red neuronal para estimar días restantes.
 - **Priorización asistida:** advertir cuando la estimación supera una ventana restante definida por un operador; no modificar automáticamente derechos u orden legal.
-- **Comunicación:** ofrecer una bandeja interna consultable y un registro de feedback; diseñar la integración futura de correo o SMS sin afirmar entregas externas inexistentes.
+- **Comunicación:** ofrecer una bandeja interna consultable, correo SMTP opcional y un registro de feedback, sin afirmar entregas externas no verificadas.
 - **Integración curricular:** aplicar Visual Studio Code, Teachable Machine, OpenCV, TensorFlow.js, TensorFlow Lite y TinyML con evidencia y límites explícitos.
 - **Responsabilidad:** proponer controles de privacidad, seguridad, salud ocupacional, accesibilidad y uso eficiente de recursos para una eventual implantación.
 
@@ -45,7 +45,7 @@ No se recibió un TUPA, un inventario de infraestructura, un historial de expedi
 |---|---|---|
 | Cuenta Google y Colab | Cuaderno preparado; entrenamiento verificado en un entorno Python local equivalente | Acceso personal del estudiante y ejecución en su sesión Colab |
 | Datos de trámites | 1 800 registros sintéticos, sin personas reales | Autorización, extracción, anonimización y validación del historial institucional |
-| Gestión y alertas | API persistente, historial y bandeja interna funcionales | Identidad institucional, integración de canales y pruebas de entrega |
+| Gestión y alertas | API persistente, historial, bandeja interna y envío SMTP opcional | Configurar proveedor, verificar entregas, identidad institucional y reintentos automáticos |
 | Vista web | Gestión conectada a la API; inferencia local con TensorFlow.js | Identidad institucional y controles de producción |
 | Teachable Machine | Uso de su biblioteca oficial con un modelo local compatible; importador de exportaciones oficiales | Entrenar y exportar una sesión en la interfaz TM si el docente exige esa evidencia específica |
 | TensorFlow Lite | Conversión float e int8 e inferencia verificadas en CPU | Medir en el dispositivo de destino |
@@ -65,7 +65,7 @@ El caso suministrado describe procesos manuales, colas, errores y falta de traza
 | Esperas prolongadas | Acumulación de expedientes por área | Medir carga y estimar tiempo restante | Tiempos por etapa y cola diaria |
 | Errores de procesamiento | Campos faltantes y entradas inconsistentes | Validaciones de rango y requisitos por trámite | Rechazos de validación y tasa de devolución |
 | Poca transparencia | No hay historial accesible del expediente | Registro de eventos y consulta autorizada | Historial completo y pruebas de acceso |
-| Comunicación tardía | Avisos manuales o sin seguimiento | Bandeja ciudadana y futuro outbox de canales | Eventos creados y entregas verificadas |
+| Comunicación tardía | Avisos manuales o sin seguimiento | Bandeja ciudadana y correo SMTP opcional | Eventos creados y entregas verificadas |
 | Revisión documental lenta | Capturas borrosas o documentos ilegibles | Aviso de calidad OpenCV y clasificación visual | Revisión humana de falsos avisos |
 
 La priorización no debe aprender directamente «a quién se atendió primero» si ese historial reproduce favoritismos o desigualdad. La propuesta estima una magnitud operativa y combina ese dato con reglas explícitas y revisables, manteniendo separados el riesgo estadístico, la urgencia normativa y la decisión del responsable.
@@ -79,13 +79,13 @@ La priorización no debe aprender directamente «a quién se atendió primero» 
 | RF-03 | Sugerir revisión de prioridad | Comparación explícita entre estimación y ventana restante; aviso de revisión humana |
 | RF-04 | Controlar estados | Se permiten solo las transiciones definidas; un salto inválido devuelve 409 |
 | RF-05 | Mantener trazabilidad | Cada estado aceptado genera un evento en la misma transacción |
-| RF-06 | Notificar estado | Cada evento genera un aviso disponible en la bandeja interna autorizada |
+| RF-06 | Notificar estado | Cada evento genera un aviso interno y, si se indicó correo, intenta enviarlo por SMTP |
 | RF-07 | Recoger feedback | Puntuación de 1 a 5 y comentario limitado; acceso con token del expediente |
 | RF-08 | Revisar calidad de captura | OpenCV calcula nitidez y produce una imagen binarizada sin afirmar autenticidad |
 | RF-09 | Ejecutar ML en web y Lite | Salidas comparadas con el modelo Python de referencia |
 | RF-10 | Apoyar revisión curricular | Similitud textual sin decisión de contratar o descartar |
 
-La persistencia local se implementa con SQLite para facilitar la ejecución académica. Para una implantación concurrente se propone PostgreSQL, almacenamiento documental separado, identidad institucional y un servicio de notificaciones con reintentos; estos componentes no se presentan como desplegados.
+La persistencia local se implementa con SQLite para facilitar la ejecución académica. Para una implantación concurrente se propone PostgreSQL, almacenamiento documental separado, identidad institucional y un servicio de notificaciones con reintentos automáticos; estos componentes no se presentan como desplegados.
 
 ### Arquitectura y separación de responsabilidades
 
@@ -107,9 +107,9 @@ El flujo comienza con el registro y la verificación de metadatos. Después se e
 
 El estado «observado» admite una subsanación y regreso a revisión; «resuelto» es terminal en la demostración. Una eventual reapertura o apelación exigiría un proceso nuevo aprobado por la entidad, no una transición improvisada en el sistema.
 
-Las alertas implementadas son registros de bandeja interna disponibles para consulta. La API declara una consulta sugerida cada cinco segundos: no es WebSocket, SMS ni correo y no acredita que una persona haya leído el mensaje. Para canales externos se propone un outbox con identificador de evento, canal, estado de envío, intentos, próximo intento, proveedor y acuse de entrega.
+Las alertas son registros de bandeja interna disponibles para consulta cada cinco segundos. Opcionalmente se intenta el envío por SMTP a una dirección registrada: el estado informa si SMTP aceptó el mensaje o si falló, y permite reintento manual. Es necesario configurar el proveedor; la aceptación no prueba la entrega ni la lectura. No se envían SMS ni hay reintentos automáticos.
 
-En producción, el patrón outbox debe impedir que el cambio de estado se confirme sin crear el evento de notificación. El despachador debe utilizar idempotencia, retroceso de reintentos y una cola de fallos; los mensajes deben contener información mínima y un acceso seguro al expediente, no documentos sensibles en texto abierto.
+El aviso de correo se registra junto con el cambio de estado; el envío ocurre después de confirmar la transacción. En producción, el despachador debe utilizar idempotencia, retroceso de reintentos y una cola de fallos; los mensajes deben contener información mínima y un acceso seguro al expediente, no documentos sensibles en texto abierto.
 
 ### Modelo de datos y diccionario
 
