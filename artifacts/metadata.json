@@ -1,0 +1,42 @@
+{
+  "origen": "SINTETICO_NO_MUNICIPAL",
+  "version": "demo-528-v1",
+  "features": [
+    "carga_area",
+    "folios",
+    "complejidad",
+    "dias_transcurridos"
+  ],
+  "mean": [
+    39.23055648803711,
+    26.410184860229492,
+    2.032407522201538,
+    9.86388874053955
+  ],
+  "std": [
+    23.171775817871094,
+    14.604898452758789,
+    0.8152855634689331,
+    6.016412258148193
+  ],
+  "output": "dias_restantes_estimados",
+  "unidades": "días simulados; no plazos legales",
+  "range_min": [
+    0,
+    1,
+    1,
+    0
+  ],
+  "range_max": [
+    80,
+    50,
+    3,
+    20
+  ],
+  "splits": {
+    "train": 1080,
+    "validation": 360,
+    "test": 360
+  },
+  "data_sha256": "5c3635fbc45bd9a840113c47f146e0c0f59199f1ef370744d29c9472d3e6813f"
+}

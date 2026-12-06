@@ -1,0 +1,7 @@
+{
+  "name": "proyecto-final-yau",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {"export:web": "node export_web.cjs"},
+  "dependencies": {"@tensorflow/tfjs": "4.22.0"}
+}

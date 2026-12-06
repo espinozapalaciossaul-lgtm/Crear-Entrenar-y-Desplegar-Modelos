@@ -1,0 +1,8 @@
+{
+  "status": "APROBADO",
+  "celdas_codigo": 18,
+  "errores": 0,
+  "kernel": "/home/user/workspace/proyecto-final-yau/../.venv/bin/python",
+  "pip_omitido": "Dependencias ya instaladas.",
+  "contexto": "Ejecución local del cuaderno; no es una sesión autenticada en Google Colab."
+}

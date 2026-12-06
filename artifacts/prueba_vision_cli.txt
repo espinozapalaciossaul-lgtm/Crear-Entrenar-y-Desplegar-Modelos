@@ -1,0 +1,6 @@
+{
+  "varianza_laplaciano": 5622.130174603175,
+  "umbral_demo": 80,
+  "advertencia": "nitidez_aparente",
+  "limite": "No hace OCR ni verifica autenticidad o requisitos."
+}

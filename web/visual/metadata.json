@@ -1,0 +1,12 @@
+{
+  "tfjsVersion": "4.22.0",
+  "tmVersion": "2.4.10",
+  "packageVersion": "0.8.5",
+  "packageName": "@teachablemachine/image",
+  "modelName": "Sintético local, no TM web",
+  "labels": [
+    "legible",
+    "borroso"
+  ],
+  "imageSize": 224
+}
